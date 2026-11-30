@@ -295,12 +295,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 } 
             }); 
             
-            if(cp){
-                setMode('FOCUS'); 
-                STATE.focusTarget=cp; 
-            } else {
-                setMode('SCATTER');
-            }
+            if(!cp){ let nb=null,nd=Infinity; particleSystem.filter(p=>p.type==='PHOTO').forEach(p=>{ p.mesh.updateMatrixWorld(); const pos=new THREE.Vector3(); p.mesh.getWorldPosition(pos); const sp=pos.project(camera); const d=Math.hypot(sp.x,sp.y); if(sp.z<1 && d<nd){nd=d;nb=p.mesh;} }); cp=nb; } if(cp){ setMode('FOCUS'); STATE.focusTarget=cp; } else { setMode('SCATTER'); }
         };
         
         window.startRotate=(d)=> { if(d==='up')manualRotateState.x=-1; if(d==='down')manualRotateState.x=1; if(d==='left')manualRotateState.y=-1; if(d==='right')manualRotateState.y=1; };
