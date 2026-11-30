@@ -209,7 +209,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         };
 
         const STATE = { mode: 'TREE', focusTarget: null, focusType: 0, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, uiVisible: true, cameraVisible: true };
-        let manualRotateState = { x: 0, y: 0 };
+        let manualRotateState = { x: 0, y: 0 }; let swipeHand = { x0: null, t: 0 };
         const FONT_STYLES = { 'style1': { font: "'Ma Shan Zheng', cursive", spacing: "4px", shadow: "2px 2px 8px rgba(180,50,50,0.8)", transform: "none" }, 'style2': { font: "'Cinzel', serif", spacing: "6px", shadow: "0 0 20px rgba(255,215,0,0.5)", transform: "none" }, 'style3': { font: "'Great Vibes', cursive", spacing: "1px", shadow: "0 0 15px rgba(255,200,255,0.7)", transform: "none" }, 'style4': { font: "'Monoton', cursive", spacing: "1px", shadow: "0 0 10px #fff", transform: "none" }, 'style5': { font: "'Abril Fatface', cursive", spacing: "0px", shadow: "0 5px 15px rgba(0,0,0,0.8)", transform: "none" } };
 
         let db;
@@ -271,20 +271,17 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function refreshHint() {
             const hint = document.getElementById('gesture-hint');
             if (!hint) return;
-            const modeName = STATE.mode === 'TREE' ? '聚合 (圣诞树)' : (STATE.mode === 'SCATTER' ? '散开 (星云)' : '抓取照片');
+            const modeName = STATE.mode === 'TREE' ? '聚合 (圣诞树)' : (STATE.mode === 'SCATTER' ? '散开 (星云)' : '抓取照片 · 左右滑动挑选');
             const tip = (typeof IS_MOBILE !== 'undefined' && IS_MOBILE) ? ' · 拖动旋转 / 双指缩放' : '';
             const cam = (typeof camHint === 'function') ? camHint() : '';
             const text = '状态: ' + modeName + tip + cam;
             if (hint.innerText !== text) hint.innerText = text;
         }
 
-        window.setMode = function(mode) {
-            STATE.mode = mode;
-            STATE.focusTarget = null;
-            refreshHint();
+        window.setMode = function(mode) { STATE.mode = mode; STATE.focusTarget = null; swipeHand.x0 = null; refreshHint();
         }
 
-        window.triggerPhotoGrab=()=> { 
+        window.cycleFocus = (dir) => { const list = particleSystem.filter(p => p.type === 'PHOTO'); if (!list.length) return; let idx = list.findIndex(p => p.mesh === STATE.focusTarget); if (idx < 0) { idx = dir > 0 ? 0 : list.length - 1; } else { idx = (idx + dir + list.length) % list.length; } if (!list[idx]) return; STATE.mode = 'FOCUS'; STATE.focusType = Math.floor(Math.random() * 4); STATE.focusTarget = list[idx].mesh; swipeHand.x0 = null; refreshHint(); }; window.triggerPhotoGrab=()=> { 
             let cp=null,md=Infinity; 
             STATE.focusType=Math.floor(Math.random()*4); 
             particleSystem.filter(p=>p.type==='PHOTO').forEach(p=>{ 
@@ -546,7 +543,7 @@ window.addEventListener('keydown', (e) => {
         });
         function renderWebcamPreview(){const c=document.getElementById('webcam-canvas'),x=c.getContext('2d',{willReadFrequently:true});function d(){if(videoElement.readyState>=2)x.drawImage(videoElement,0,0,c.width,c.height);requestAnimationFrame(d)}d()}
         let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?70:33)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);}}}requestAnimationFrame(predictWebcam);}
-        function processGestures(r){if(r.landmarks&&r.landmarks.length>0){STATE.hand.detected=true;const lm=r.landmarks[0];STATE.hand.x=(lm[9].x-0.5)*2;STATE.hand.y=(lm[9].y-0.5)*2;const thumb=lm[4],index=lm[8],wrist=lm[0],middle=lm[12];const pd=Math.hypot(thumb.x-index.x,thumb.y-index.y);const od=Math.hypot(middle.x-wrist.x,middle.y-wrist.y);if(STATE.mode==='FOCUS'){if(pd>0.1)setMode('SCATTER');return;}if(pd<0.05&&STATE.mode!=='FOCUS')triggerPhotoGrab();else if(od>0.4)setMode('SCATTER');else if(od<0.2)setMode('TREE');}else STATE.hand.detected=false;}
+        function processGestures(r){if(r.landmarks&&r.landmarks.length>0){STATE.hand.detected=true;const lm=r.landmarks[0];STATE.hand.x=(lm[9].x-0.5)*2;STATE.hand.y=(lm[9].y-0.5)*2;const thumb=lm[4],index=lm[8],wrist=lm[0],middle=lm[12];const pd=Math.hypot(thumb.x-index.x,thumb.y-index.y);const od=Math.hypot(middle.x-wrist.x,middle.y-wrist.y);if(STATE.mode==='FOCUS'){if(pd>0.1){setMode('SCATTER');return;}const hx=lm[9].x;if(swipeHand.x0===null){swipeHand.x0=hx;swipeHand.t=performance.now();}else if(performance.now()-swipeHand.t>350){const hd=hx-swipeHand.x0;if(Math.abs(hd)>0.12){window.cycleFocus(hd>0?-1:1);swipeHand.x0=hx;swipeHand.t=performance.now();}}return;}if(pd<0.05&&STATE.mode!=='FOCUS')triggerPhotoGrab();else if(od>0.4)setMode('SCATTER');else if(od<0.2)setMode('TREE');}else STATE.hand.detected=false;}
 
         window.setupEvents=()=>{
             window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight)});
@@ -652,13 +649,11 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
                 surface.style.touchAction = 'none';
                 const ptrs = new Map();
                 let pinch = 0;
-                surface.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { surface.setPointerCapture(e.pointerId); } catch (_) {} });
+                surface.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }); try { surface.setPointerCapture(e.pointerId); } catch (_) {} });
                 surface.addEventListener('pointermove', e => {
                     const p = ptrs.get(e.pointerId); if (!p) return;
                     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-                    if (ptrs.size === 1) {
-                        STATE.rotation.y += dx * 0.006;
-                        STATE.rotation.x = Math.max(-1.0, Math.min(1.0, STATE.rotation.x + dy * 0.004));
+                    if (ptrs.size === 1) { if (STATE.mode !== 'FOCUS') { STATE.rotation.y += dx * 0.006; STATE.rotation.x = Math.max(-1.0, Math.min(1.0, STATE.rotation.x + dy * 0.004)); }
                         manualRotateState = { x: 0, y: 0 };
                     } else if (ptrs.size === 2) {
                         const a = [...ptrs.values()];
@@ -667,7 +662,7 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
                         pinch = d;
                     }
                 }, { passive: true });
-                const release = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+                const release = e => { const q = ptrs.get(e.pointerId); if (q && STATE.mode === 'FOCUS' && ptrs.size === 1) { const tdx = e.clientX - q.sx, tdy = e.clientY - q.sy; if (Math.abs(tdx) > 45 && Math.abs(tdx) > Math.abs(tdy) * 1.5 && typeof window.cycleFocus === 'function') { window.cycleFocus(tdx < 0 ? 1 : -1); } } ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
                 ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => surface.addEventListener(n, release));
             }
 
